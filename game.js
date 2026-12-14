@@ -3934,7 +3934,7 @@ function drawTitle() {
   for (let i = 0; i < 60; i++) { const x = (i * 97 + t * (0.4 + (i % 5) * 0.2)) % W, y = H - ((i * 53 + t * (0.8 + (i % 3) * 0.4)) % H); ctx.fillStyle = `rgba(255,${120 + (i % 4) * 30},40,${0.4 + (i % 3) * 0.2})`; ctx.fillRect(W - x, y, 2, 2); }
   ctx.globalCompositeOperation = 'source-over';
   ctx.save(); ctx.shadowColor = 'rgba(255,60,20,.8)'; ctx.shadowBlur = 30;
-  titleText('QUADRYPE', 380, 78);
+  titleText('QUADRAYPE', 380, 78);
   ctx.restore();
   ctx.font = '700 16px Cinzel, Georgia, serif'; ctx.fillStyle = '#c9b28c'; ctx.textAlign = 'center';
   ctx.fillText('STAGE 1 · THE BURNING CITY', W / 2, 412);
