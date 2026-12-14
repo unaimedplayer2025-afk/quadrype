@@ -423,6 +423,7 @@ function drawWorld() {
   else if (stage === 2) { drawFrostSky(); drawLayer(BG2.mid, BG2.midW, 0.4); drawGate(); }
   else {
     drawSea();
+    drawSmokePlumes();
     drawWalrus();
     if (lightningT > 0) {
       ctx.fillStyle = `rgba(190,230,230,${lightningT / 14 * 0.22})`; ctx.fillRect(0, 0, W, FLOOR);
@@ -447,6 +448,7 @@ function drawWorld() {
     ctx.fill();
     if (d.r > 14 && !d.col) { ctx.fillStyle = `rgba(150,20,12,${a * 0.35})`; ctx.beginPath(); ctx.ellipse(dx - d.r * 0.2, dy - d.r * 0.08, d.r * 0.45, d.r * 0.12, 0, 0, TAU); ctx.fill(); }
   }
+  drawFloorFx();
   drawLava();
   drawHazardsGround();
   // shadows
@@ -460,8 +462,10 @@ function drawWorld() {
   xrayPlayer();
   drawHazardsAir();
   drawParts();
+  drawFx();
+  drawMist();
   drawFg();
-  if (zone === 'surface') { if (stage === 2) drawSnow(); else drawRain(); }
+  if (zone === 'surface') { if (stage === 2) drawSnow2(); else drawRain2(); }
   if (pendingHint) { drawHint(...pendingHint); pendingHint = null; }
   // magic storm overlay
   if (magicFx) drawMagic();
@@ -577,7 +581,7 @@ function drawEnt(e) {
   const jit = e.kind !== 'player' && !e.dead && (e.st === 'hurt' || e.st === 'stagger') ? Math.sin(frame * 2.3) * 4 : 0;
   const x = SX(e.x) + jit, y = SY(e.z, e.h);
   if (spriteFor(e) && (e.kind !== 'player' || !(e.inv > 0 && e.st !== 'magic' && e.st !== 'drop' && frame % 4 < 2))) drawSpriteEnt(e, x, y);
-  else if (e.kind === 'player') { if (e.inv > 0 && e.st !== 'magic' && e.st !== 'drop' && frame % 4 < 2) return; drawPlayerPosed(e, x, y, MS * (e.pscale || 1)); }
+  else if (e.kind === 'player') { if (e.inv > 0 && e.st !== 'magic' && e.st !== 'drop' && frame % 4 < 2) return; drawHero(e, x, y, MS * (e.pscale || 1)); }
   else if (e.kind === 'dragon') drawDragon(e, x, y);
   else if (e.kind === 'spider') drawSpider(e, x, y);
   else if (e.kind === 'matriarch') drawMatriarch(e, x, y);

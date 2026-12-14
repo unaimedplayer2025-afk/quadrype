@@ -163,6 +163,7 @@ function damage(t, dmg, dir, o = {}) {
   cam.shake = Math.max(cam.shake, lethal ? 14 : heavy ? 12 : t.kind === 'player' ? 8 : 4);
   if (t.kind === 'player') { flash = Math.max(flash, 0.3); flashCol = '255,40,20'; }
   sfx(heavy ? 'heavy' : 'hit');
+  impactFx(t, dir, heavy);
   spark(t.x - dir * t.w * 0.4, t.z, t.h + t.ht * 0.55, heavy ? 18 : 10, o.elec ? 'elec' : 'spark', heavy ? 8 : 6);
   if (t.kind !== 'player') for (let i = 0; i < (heavy ? 18 : 10); i++) parts.push({ type: t.kind === 'matriarch' ? 'glitter' : t.kind === 'spider' ? 'goo' : t.kind === 'skeleton' ? 'glitter' : (i % 2 ? 'gore' : 'ichor'), x: t.x, z: t.z, h: t.h + t.ht * rnd(0.35, 0.7), vx: dir * rnd(1.5, 7), vz: rnd(-1.2, 1.2), vh: rnd(1, 7), life: 50, max: 50, size: rnd(2, 5) });
   if (t.onDragon && (o.unseat || o.kd || true)) {
@@ -206,6 +207,7 @@ function knock(t, dir, f) {
 }
 const SCORE = { demon: 100, skeleton: 60, spider: 80, brute: 250, rime: 220, colossus: 5000, matriarch: 8000 };
 function killed(t) {
+  deathFx(t);
   t.dead = true; stats.kills += t.kind === 'player' ? 0 : 1;
   if (t.kind !== 'player') { stats.score = (stats.score || 0) + (SCORE[t.kind] || 100); addText(t.x, t.z, t.ht + 20, '+' + (SCORE[t.kind] || 100), '255,220,140'); }
   if (t.kind === 'spider') sfx('screech'); else sfx('die');

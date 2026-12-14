@@ -25,7 +25,7 @@ function updateEnemy(e) {
   if (e.st === 'fall') {
     e.vh -= 0.5; e.h += e.vh; e.vz = 0;
     if (e.thrown > 0) thrownHits(e);
-    if (e.h <= 0) { e.h = 0; if (e.thrown) { e.thrown = 0; cam.shake = Math.max(cam.shake, 9); sfx('boom', 0.45); ring(e.x, e.z, 70, '200,160,120'); } if (inLava(e.x) && !e.dead) return; if (e.vh < -4) { e.vh = 3; e.vx *= 0.5; } else { e.vh = 0; e.vx = 0; e.st = 'down'; e.t = 0; e.jug = 0; } }
+    if (e.h <= 0) { e.h = 0; if (e.thrown) { e.thrown = 0; cam.shake = Math.max(cam.shake, 9); sfx('boom', 0.45); ring(e.x, e.z, 70, '200,160,120'); } if (inLava(e.x) && !e.dead) return; if (e.vh < -4) { e.vh = 3; e.vx *= 0.5; } else { e.vh = 0; e.vx = 0; e.st = 'down'; e.t = 0; e.jug = 0; dustFx(e.x, e.z, e.T.scale, 6); } }
     return;
   }
   if (e.st === 'down') {

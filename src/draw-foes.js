@@ -17,7 +17,7 @@ function grime() {
   for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(90,20,10,${0.06 + srnd() * 0.12})`; x.beginPath(); x.arc(srnd() * 96, srnd() * 96, 2 + srnd() * 5, 0, TAU); x.fill(); }
   GRIME = ctx.createPattern(c, 'repeat'); return GRIME;
 }
-function seg(x1, y1, x2, y2, w1, w2, fill, stroke) {
+function seg(x1, y1, x2, y2, w1, w2, fill, stroke, lw) {
   const a = Math.atan2(y2 - y1, x2 - x1), nx = -Math.sin(a), ny = Math.cos(a);
   ctx.beginPath();
   ctx.moveTo(x1 + nx * w1, y1 + ny * w1); ctx.lineTo(x2 + nx * w2, y2 + ny * w2);
@@ -30,9 +30,15 @@ function seg(x1, y1, x2, y2, w1, w2, fill, stroke) {
     const g = ctx.createLinearGradient(mx - nx * w, my - ny * w, mx + nx * w, my + ny * w);
     g.addColorStop(0, sh[0]); g.addColorStop(0.3, sh[1]); g.addColorStop(0.52, sh[2]); g.addColorStop(0.75, sh[1]); g.addColorStop(1, sh[3]);
     ctx.fillStyle = g; ctx.fill();
-    ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = grime(); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = grime(); ctx.fill();
+    if (fill !== '#ffffff') { // specular streak + environment rim along the limb
+      ctx.clip(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,245,230,.16)'; ctx.lineWidth = Math.max(1, w * 0.28); ctx.beginPath(); ctx.moveTo(x1 + nx * w1 * 0.1, y1 + ny * w1 * 0.1); ctx.lineTo(x2 + nx * w2 * 0.1, y2 + ny * w2 * 0.1); ctx.stroke();
+      ctx.strokeStyle = stage === 2 ? 'rgba(140,200,255,.28)' : 'rgba(255,110,40,.3)'; ctx.lineWidth = Math.max(1.2, w * 0.4); ctx.beginPath(); ctx.moveTo(x1 - nx * w1 * 0.95, y1 - ny * w1 * 0.95); ctx.lineTo(x2 - nx * w2 * 0.95, y2 - ny * w2 * 0.95); ctx.stroke();
+    }
+    ctx.restore();
   } else { ctx.fillStyle = fill; ctx.fill(); }
-  ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke();
 }
 const pt = (x, y, a, l) => [x + Math.sin(a) * l, y + Math.cos(a) * l];
 const PAL = {
@@ -49,7 +55,7 @@ function humanPose(e) {
   if (st === 'walk' || st === 'intro' || st === 'charge') {
     const ph = t * (st === 'charge' ? 0.32 : 0.16) + e.ai;
     P_.legF = Math.sin(ph) * 0.45; P_.legB = -Math.sin(ph) * 0.45; P_.knF = 0.2 + Math.max(0, Math.cos(ph)) * 0.6; P_.knB = 0.2 + Math.max(0, -Math.cos(ph)) * 0.6;
-    P_.bob = -Math.abs(Math.sin(ph)) * 3; P_.armB = -Math.sin(ph) * 0.4; P_.armF = 0.4 + Math.sin(ph) * 0.2; P_.lean = st === 'charge' ? 0.35 : 0.08;
+    P_.bob = -Math.abs(Math.sin(ph)) * 3; P_.armB = -Math.sin(ph) * 0.4; P_.armF = 0.4 + Math.sin(ph) * 0.2; P_.lean = (st === 'charge' ? 0.35 : 0.08) + Math.sin(ph * 2) * 0.025; P_.head = Math.sin(ph * 2 + 0.6) * 0.05;
   } else if (st === 'wind' || st === 'slamW' || st === 'swipeW' || st === 'chargeW') {
     const k = Math.min(1, e.t / 14);
     P_.armF = lerp(0.4, -2.6, k); P_.elF = -0.3; P_.lean = -0.12 * k; P_.legF = 0.35; P_.legB = -0.3; P_.knF = 0.3; P_.armB = lerp(-0.2, -2.3, k * (e.kind === 'colossus' ? 1 : 0.2));
@@ -71,6 +77,7 @@ function drawHumanoid(e, x, y, part) {
   const pal = (e.frost && PAL['frost_' + e.kind]) || PAL[e.kind] || PAL.demon, s = e.T.scale, P_ = humanPose(e);
   const fl = e.flash > 7 || (e.flash > 0 && e.flash % 2 === 0);
   ctx.save(); ctx.translate(x, y); ctx.scale(e.face * s, s);
+  if (e.st === 'hurt' && e.t < 8 && !e.held) { const q = (8 - e.t) * 0.009; ctx.scale(1 + q, 1 - q); } // hit squash
   if (P_.rot) { ctx.translate(0, -20); ctx.rotate(P_.rot); }
   const hipY = -72 + P_.bob, hip = [0, hipY];
   const dark = '#0a0607';
@@ -168,6 +175,7 @@ function drawHumanoid(e, x, y, part) {
     fg.addColorStop(0, `rgba(${pal.eye},${e.st.includes('W') ? 0.9 : 0.35})`); fg.addColorStop(1, `rgba(${pal.eye},0)`); ctx.fillStyle = fg; ctx.fillRect(arm.hand[0] - 24, arm.hand[1] - 24, 48, 48);
     ctx.globalCompositeOperation = 'source-over';
   }
+  humanExtras(e, pal, P_, hipY, fl);
   if (e.kind === 'rime') drawRimeShield(e, fl);
   ctx.restore();
   ctx.globalAlpha = 1;
@@ -498,21 +506,7 @@ function drawSpider(e, x, y) {
   const walk = e.st === 'walk' ? e.t * 0.35 : (e.st === 'lunge' || e.st === 'leap') ? 2 : 0;
   const bodyY = -38 + Math.sin(walk * 2) * 1.5;
   const dark = '#050304';
-  // legs
-  for (let side = 0; side < 2; side++) for (let i = 0; i < 4; i++) {
-    const ph = walk + i * 1.6 + side * 0.8;
-    const bx = -6 + i * 9, by = bodyY + 4;
-    const reach = (i - 1.5) * 26 + Math.sin(ph) * 10;
-    const kx = bx + reach * 0.6, ky = bodyY - 34 + (side ? 6 : 0) - Math.max(0, Math.cos(ph)) * 8;
-    const fx = bx + reach * 1.35, fy = (e.st === 'lunge' || e.st === 'leap') ? bodyY + 20 : 0 - Math.max(0, Math.cos(ph)) * 6;
-    ctx.strokeStyle = FR ? (side ? '#3a4c60' : '#223040') : side ? '#1e1418' : '#120a0c'; ctx.lineWidth = side ? 5 : 4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
-    ctx.strokeStyle = 'rgba(160,60,40,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
-    ctx.strokeStyle = 'rgba(20,12,14,.9)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let k2 = 1; k2 < 7; k2++) { const u = k2 / 7; const sx2 = lerp(bx, kx, u), sy2 = lerp(by, ky, u); ctx.moveTo(sx2, sy2); ctx.lineTo(sx2 - 3, sy2 - 4); const tx = lerp(kx, fx, u), ty = lerp(ky, fy, u); ctx.moveTo(tx, ty); ctx.lineTo(tx + 3, ty - 3); }
-    ctx.stroke();
-    ctx.fillStyle = '#2a1a1c'; ctx.beginPath(); ctx.arc(kx, ky, side ? 3.5 : 3, 0, TAU); ctx.fill();
-  }
+  spiderLegs(e, bodyY, walk, FR, fl);
   // abdomen
   const ag = ctx.createRadialGradient(-28, bodyY - 14, 2, -26, bodyY - 4, 34);
   ag.addColorStop(0, fl ? '#fff' : FR ? '#7a9cbc' : '#4a3236'); ag.addColorStop(1, fl ? '#ddd' : FR ? '#0c1826' : '#0c0608');
@@ -527,6 +521,7 @@ function drawSpider(e, x, y) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(200,210,230,.16)'; ctx.beginPath(); ctx.ellipse(-34, bodyY - 16, 14, 5, -0.3, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.ellipse(-38, bodyY - 18, 5, 2, -0.3, 0, TAU); ctx.fill(); ctx.restore();
   }
   ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.stroke();
+  spiderShell(e, bodyY, FR, fl);
   // glowing hourglass mark
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = (FR ? 'rgba(120,220,255,' : 'rgba(255,40,20,') + (0.6 + Math.sin(frame * 0.15) * 0.2) + ')';
@@ -536,7 +531,8 @@ function drawSpider(e, x, y) {
   const cg = ctx.createRadialGradient(6, bodyY - 8, 1, 8, bodyY, 20); cg.addColorStop(0, fl ? '#fff' : FR ? '#9abcd8' : '#5a4448'); cg.addColorStop(1, fl ? '#ddd' : FR ? '#122030' : '#140c0e');
   ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(8, bodyY, 20, 15, 0.1, 0, TAU); ctx.fill(); ctx.stroke();
   // fangs & eyes
-  ctx.fillStyle = '#d8c8a8'; ctx.beginPath(); ctx.moveTo(24, bodyY + 4); ctx.lineTo(30, bodyY + 16 + (e.st === 'wind' ? 4 : 0)); ctx.lineTo(22, bodyY + 8); ctx.fill();
+  ctx.fillStyle = '#d8c8a8'; ctx.beginPath(); ctx.moveTo(24, bodyY + 4); ctx.lineTo(30, bodyY + 16 + (e.st === 'wind' || e.st === 'lunge' ? 4 + Math.sin(frame * 0.8) * 3 : Math.sin(frame * 0.15 + e.ai) * 1.5)); ctx.lineTo(22, bodyY + 8); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(20, bodyY + 5); ctx.lineTo(23, bodyY + 15 + (e.st === 'wind' ? 3 : 0) - Math.sin(frame * 0.15 + e.ai) * 1.5); ctx.lineTo(17, bodyY + 8); ctx.fill();
   ctx.globalCompositeOperation = 'lighter';
   for (const [ex, ey, r] of [[20, bodyY - 6, 3], [24, bodyY - 3, 2.5], [15, bodyY - 8, 2], [26, bodyY - 8, 1.8]]) {
     const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, r * 3); g.addColorStop(0, FR ? 'rgba(140,235,255,1)' : 'rgba(255,60,30,1)'); g.addColorStop(1, 'rgba(255,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(ex - r * 3, ey - r * 3, r * 6, r * 6);

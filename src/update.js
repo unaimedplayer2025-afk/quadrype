@@ -17,6 +17,7 @@ function update() {
   if (fadeTo) { fadeT++; if (fadeT === 32) doSwitch(fadeTo); if (fadeT >= 64) fadeTo = null; updateParts(); return; }
   if (hitstop > 0) { hitstop--; return; }
   updatePlayer(P);
+  heroFx(P);
   if (stage === 1) updateZones();
   for (const e of ents) {
     if (e.kind === 'player') { physics(e); lavaCheck(e); continue; }
@@ -36,6 +37,7 @@ function update() {
   updateWaves();
   ambient();
   updateParts();
+  updateFx();
   // camera
   const target = P.x - W * 0.42;
   cam.max = zoneEnd() - W;

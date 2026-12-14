@@ -8,7 +8,7 @@ function startStage(n, carry) {
   const keep = carry && P ? { lives: P.lives, pots: P.pots } : null;
   stage = n; WAVES = n === 2 ? WAVES2 : WAVES1;
   if (n === 2 && !BG2.sky) { buildBG2(); paintBgArt(); }
-  ents = []; parts = []; pickups = []; decals = []; texts = []; screenBlood = []; hazards = [];
+  ents = []; parts = []; fx = []; pickups = []; decals = []; texts = []; screenBlood = []; hazards = [];
   cam = { x: 0, min: 0, max: LEVEL_END - W, lock: null, shake: 0 };
   zone = 'surface'; uIdx = 0; fadeTo = null; fadeT = 0; holdT = 0;
   walrus = null; walrusT = 480; wSpray = []; archer = null; archerDone = n === 2; arrows = []; wCorpse = null;
@@ -290,6 +290,7 @@ function ruinIce(x, bx, base, bw, bh) {
 }
 function drawFrostSky() {
   ctx.drawImage(BG2.sky, 0, 0, W, H);
+  drawAurora();
   drawLayer(BG2.far, BG2.farW, 0.15, 6);
 }
 function drawSnow() {
