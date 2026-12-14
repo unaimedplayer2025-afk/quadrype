@@ -17,20 +17,23 @@ function loop(ts) {
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR);
-  W = Math.round(clamp(H * innerWidth / innerHeight, 960, 1200));
+  // phones held upright get a narrower (taller-on-screen) view instead of a thin strip
+  W = Math.round(clamp(H * innerWidth / innerHeight, innerHeight > innerWidth * 1.15 ? 560 : 960, 1200));
   K = Math.min(cv.width / W, cv.height / H); OX = (cv.width - W * K) / 2; OY = (cv.height - H * K) / 2;
   PORTRAIT = innerHeight > innerWidth * 1.15;
   if (PORTRAIT) OY = Math.round(Math.min(OY, cv.height * 0.07));
   layoutUI(); if (cam) cam.max = (zone === 'under' ? UNDER_END : LEVEL_END) - W;
   ctx.imageSmoothingQuality = 'high';
   buildBG(); if (stage === 2 || BG2.sky) buildBG2();
+  paintBgArt();
 }
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
 
-Promise.all(SRCS.map(loadImg).concat([musicReady.then(bump), document.fonts ? document.fonts.ready : Promise.resolve()])).then(() => {
+Promise.all(SRCS.map(loadImg).concat([musicReady.then(bump), loadAssets(), document.fonts ? document.fonts.ready : Promise.resolve()])).then(() => {
   if (IMG.ghost) FL.ghost = tint(IMG.ghost, '#ffffff');
   for (const k of ['mech_body', 'mech_legL', 'mech_legR', 'm2_idle', 'm2_walk', 'm2_slash', 'm2_idle_ns', 'm2_walk_ns', 'm2_slash_ns']) if (IMG[k]) { FL[k] = tint(IMG[k], '#ffffff'); RIM[k] = rimOf(IMG[k]); }
+  applyArtHooks();
   const ld = document.getElementById('ld'); if (ld) ld.remove();
   resize();
   state = 'title'; stateT = 0;

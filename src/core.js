@@ -4,7 +4,8 @@
 // ============================================================
 let W = 960;
 const H = 540, FLOOR = 336, DEPTH = 176, LEVEL_END = 6200;
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c');
+let ctx = cv.getContext('2d'); // let: the x-ray pass briefly points it at an offscreen canvas
 let DPR = 1, K = 1, OX = 0, OY = 0, LQ = 1;
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

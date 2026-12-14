@@ -1,9 +1,9 @@
 'use strict';
 // ---------------- input ----------------
 const keys = {};
-const inp = { x: 0, y: 0, run: false, atk: false, shd: false, jmp: false, mag: false, start: false, any: false };
+const inp = { x: 0, y: 0, run: false, atk: false, shd: false, jmp: false, mag: false, dash: false, start: false, any: false };
 let lastTapDir = 0, lastTapT = 0, kbRun = false;
-const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'atk', KeyZ: 'atk', KeyU: 'shd', KeyV: 'shd', KeyK: 'jmp', KeyX: 'jmp', Space: 'jmp', KeyL: 'mag', KeyC: 'mag', Enter: 'start', KeyP: 'pause', KeyM: 'mute' };
+const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'atk', KeyZ: 'atk', KeyU: 'shd', KeyV: 'shd', KeyK: 'jmp', KeyX: 'jmp', Space: 'jmp', KeyL: 'mag', KeyC: 'mag', ShiftLeft: 'dash', ShiftRight: 'dash', KeyI: 'dash', KeyB: 'dash', Enter: 'start', KeyP: 'pause', KeyM: 'mute' };
 addEventListener('keydown', e => {
   const k = KMAP[e.code]; if (!k) return;
   e.preventDefault();
@@ -13,6 +13,7 @@ addEventListener('keydown', e => {
   if (k === 'shd') inp.shd = true;
   if (k === 'jmp') inp.jmp = true;
   if (k === 'mag') inp.mag = true;
+  if (k === 'dash') inp.dash = true;
   if (k === 'start') inp.start = true;
   if (k === 'pause') togglePause();
   if (k === 'mute') toggleMute();
@@ -33,6 +34,7 @@ const BTN = [
   { k: 'shd', dx: 202, y: H - 152, r: 40, label: 'SHIELD' },
   { k: 'jmp', dx: 192, y: H - 50, r: 36, label: 'JUMP' },
   { k: 'mag', dx: 66, y: H - 216, r: 34, label: 'POWER' },
+  { k: 'dash', dx: 300, y: H - 64, r: 32, label: 'DASH' },
 ];
 const btnHeld = {};
 const touchOwner = {};
@@ -72,7 +74,7 @@ function readInput() {
   }
   inp.x = x; inp.y = y; inp.run = run;
 }
-function clearEdges() { inp.atk = inp.shd = inp.jmp = inp.mag = inp.start = inp.any = false; }
+function clearEdges() { inp.atk = inp.shd = inp.jmp = inp.mag = inp.dash = inp.start = inp.any = false; }
 
 let gestured = false;
 function userGesture() {

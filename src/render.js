@@ -16,7 +16,7 @@ function render() {
   else if (state === 'card') drawCard();
   else if (state === 'play' || state === 'pause' || state === 'over' || state === 'clear' || state === 'stageclear' || state === 'victory') {
     drawWorld();
-    if (!window.__cine) drawHUD();
+    if (!window.__cine) { drawHUD(); drawComboHUD(); }
     if (state === 'pause') drawPause();
     if (state === 'over') drawOver();
     if (state === 'clear' || state === 'stageclear') drawClear();
@@ -457,6 +457,7 @@ function drawWorld() {
   if (P && P.shield.out) { list.push({ kind: 'shieldfx', z: P.shield.z + 0.5, x: P.shield.x }); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(SX(P.shield.x), SY(P.shield.z, 0), 26, 7, 0, 0, TAU); ctx.fill(); }
   list.sort((a, b) => a.z - b.z);
   for (const e of list) drawEnt(e);
+  xrayPlayer();
   drawHazardsAir();
   drawParts();
   drawFg();
@@ -575,7 +576,8 @@ function drawEnt(e) {
   if (e.kind === 'shieldfx') { drawShieldWorld(P); return; }
   const jit = e.kind !== 'player' && !e.dead && (e.st === 'hurt' || e.st === 'stagger') ? Math.sin(frame * 2.3) * 4 : 0;
   const x = SX(e.x) + jit, y = SY(e.z, e.h);
-  if (e.kind === 'player') { if (e.inv > 0 && e.st !== 'magic' && e.st !== 'drop' && frame % 4 < 2) return; drawMech(e, x, y, MS * (e.pscale || 1)); }
+  if (spriteFor(e) && (e.kind !== 'player' || !(e.inv > 0 && e.st !== 'magic' && e.st !== 'drop' && frame % 4 < 2))) drawSpriteEnt(e, x, y);
+  else if (e.kind === 'player') { if (e.inv > 0 && e.st !== 'magic' && e.st !== 'drop' && frame % 4 < 2) return; drawPlayerPosed(e, x, y, MS * (e.pscale || 1)); }
   else if (e.kind === 'dragon') drawDragon(e, x, y);
   else if (e.kind === 'spider') drawSpider(e, x, y);
   else if (e.kind === 'matriarch') drawMatriarch(e, x, y);

@@ -7,7 +7,7 @@ let icicleT = 260;
 function startStage(n, carry) {
   const keep = carry && P ? { lives: P.lives, pots: P.pots } : null;
   stage = n; WAVES = n === 2 ? WAVES2 : WAVES1;
-  if (n === 2 && !BG2.sky) buildBG2();
+  if (n === 2 && !BG2.sky) { buildBG2(); paintBgArt(); }
   ents = []; parts = []; pickups = []; decals = []; texts = []; screenBlood = []; hazards = [];
   cam = { x: 0, min: 0, max: LEVEL_END - W, lock: null, shake: 0 };
   zone = 'surface'; uIdx = 0; fadeTo = null; fadeT = 0; holdT = 0;
@@ -23,7 +23,7 @@ function startStage(n, carry) {
 // a shield knight turns light hits that land on its front
 function rimeBlock(t, dir, o) {
   if (t.guardOff > 0 || ['hurt', 'down', 'fall', 'getup', 'rise'].includes(t.st)) return false;
-  if (o.kd || o.magic || o.fire) {
+  if (o.kd || o.magic || o.fire || o.gb) {
     if (dir === -t.face) { t.guardOff = 100; spark(t.x + t.face * 30, t.z, 95, 16, 'glitter', 6); addText(t.x, t.z, t.ht + 16, 'GUARD BROKEN', '160,220,255'); sfx('clank', 1.1); }
     return false;
   }
@@ -82,19 +82,25 @@ function updateMatriarch(b) {
     b.vx = sgn(dx) * T.spd * want; b.vz = Math.abs(dz) > 8 ? sgn(dz) * 1.2 : 0;
     if (b.t % 20 === 0 && b.vx) sfx('step', 0.5);
     if (--b.cd <= 0 && !pDown) {
-      if (adx < 240 && Math.abs(dz) < 44) { b.st = 'biteW'; b.t = 0; }
-      else if (adx > 430 || Math.random() < 0.4) { b.st = 'leapW'; b.t = 0; b.mark = { x: clamp(tgt.x, cam.x + 150, cam.x + W - 150), z: clamp(tgt.z, 20, DEPTH - 20) }; sfx('screech', 0.7); }
-      else { b.st = 'volleyW'; b.t = 0; b.lane = tgt.z; sfx('zap', 0.6); }
+      const close = adx < 240 && Math.abs(dz) < 44;
+      if (close && Math.random() < 0.65) { b.st = 'biteW'; b.t = 0; }
+      else if (!close && (adx > 430 || Math.random() < 0.5)) { b.st = 'leapW'; b.t = 0; b.mark = { x: clamp(tgt.x, cam.x + 150, cam.x + W - 150), z: clamp(tgt.z, 20, DEPTH - 20) }; sfx('screech', 0.7); }
+      else { b.st = 'volleyW'; b.t = 0; b.lane = tgt.z; b.lanes = b.hp < b.maxhp * 0.66 ? [b.lane, b.lane - 52, b.lane + 52].filter(z => z >= 0 && z <= DEPTH) : [b.lane]; sfx('zap', 0.6); }
       b.vx = b.vz = 0;
     }
     return;
   }
   if (b.st === 'biteW') { b.tele = true; b.vx = 0; b.vz = 0; if (b.t >= 28) { b.st = 'bite'; b.t = 0; b.hitList.clear(); b.vx = b.face * 7; sfx('screech', 0.9); } return; }
   if (b.st === 'bite') { b.vx *= 0.85; if (b.t >= 2 && b.t <= 10) hitBox(b, b.x, b.x + b.face * 210, 40, 0, 170, T.dmg, { kd: true, kx: 8, dir: b.face }); if (b.t > 34) { b.st = 'walk'; b.cd = T.cd; } return; }
-  if (b.st === 'volleyW') { b.tele = true; b.vx = b.vz = 0; if (b.t >= 52) { b.st = 'volley'; b.t = 0; } return; }
+  if (b.st === 'volleyW') { b.tele = true; b.vz = 0; b.vx = b.t < 24 && adx < 300 ? -b.face * 3.2 : 0; if (b.t >= 52) { b.st = 'volley'; b.t = 0; } return; } // skitters back to make room, then fires
   if (b.st === 'volley') {
-    if (b.t % 14 === 0 && b.t <= 28) { hazards.push({ kind: 'shard', x: b.x + b.face * 120, z: b.lane, h: 34, vx: b.face * 9.5, t: 0 }); sfx('swing', 1); sfx('zap', 0.4); }
-    if (b.t > 56) { b.st = 'walk'; b.cd = T.cd; b.lane = null; }
+    if (b.t % 14 === 0 && b.t <= 28) {
+      // phase 1: three shards down one lane; phase 2+: the middle shot splits to the neighbouring lanes (stand in a gap)
+      const zs = b.lanes && b.lanes.length > 1 && b.t === 14 ? b.lanes.slice(1) : [b.lane], spd = b.hp < b.maxhp * 0.33 ? 11.5 : 9.5;
+      for (const z of zs) hazards.push({ kind: 'shard', x: b.x + b.face * 70, z, h: 34, vx: b.face * spd, t: 0 });
+      sfx('swing', 1); sfx('zap', 0.4); stats.shards = (stats.shards || 0) + zs.length;
+    }
+    if (b.t > 56) { b.st = 'walk'; b.cd = T.cd; b.lane = null; b.lanes = null; }
     return;
   }
   if (b.st === 'leapW') { b.tele = true; b.vx = b.vz = 0; if (b.t >= 36) { b.st = 'leap'; b.t = 0; b.lx = b.x; b.lz = b.z; } return; }
@@ -102,11 +108,12 @@ function updateMatriarch(b) {
     const k = Math.min(1, b.t / 40); b.x = lerp(b.lx, b.mark.x, k); b.z = lerp(b.lz, b.mark.z, k); b.h = Math.sin(k * Math.PI) * 260; b.vx = b.vz = 0;
     if (b.mark.x !== b.lx) b.face = sgn(b.mark.x - b.lx);
     if (k >= 1) {
-      b.h = 0; b.st = 'recover'; b.t = 0; sfx('boom', 1.2); cam.shake = 28; ring(b.x, b.z, 240, '170,230,255');
+      b.h = 0; b.st = 'recover'; b.t = b.hp < b.maxhp * 0.33 ? 25 : 0; sfx('boom', 1.2); cam.shake = 28; ring(b.x, b.z, 240, '170,230,255');
       if (!P.dead && P.inv <= 0 && Math.abs(P.x - b.x) < 150 && Math.abs(P.z - b.z) < 46 && P.h < 40 && !['down', 'getup', 'drop', 'fall'].includes(P.st)) damage(P.mount ? P.mount : P, T.dmg + 4, sgn(P.x - b.x) || 1, { kd: true, kx: 9 });
       for (const e of ents) if (isFoe(e) && e !== b && !e.dead && Math.abs(e.x - b.x) < 150 && Math.abs(e.z - b.z) < 46) damage(e, 30, sgn(e.x - b.x) || 1, { kd: true });
       for (let i = 0; i < 30; i++) parts.push({ type: 'glitter', x: b.x + rnd(-120, 120), z: b.z + rnd(-20, 20), h: 0, vx: rnd(-4, 4), vz: rnd(-1, 1), vh: rnd(3, 9), life: 60, max: 60, size: rnd(2, 4) });
       b.mark = null;
+      if (b.hp < b.maxhp * 0.33 && !b.leap2 && !P.dead) { b.leap2 = true; b.st = 'leapW'; b.t = 14; b.mark = { x: clamp(tgt.x, cam.x + 150, cam.x + W - 150), z: clamp(tgt.z, 20, DEPTH - 20) }; sfx('screech', 0.7); } else b.leap2 = false; // enraged: a second leap
     }
     return;
   }
@@ -155,6 +162,12 @@ function updateHazards() {
           for (const e of ents) if (isFoe(e) && !e.dead && !isBoss(e) && e.st !== 'rise' && hitIt(e)) damage(e, 34, sgn(e.x - h.x) || 1, { kd: true });
         }
       }
+    } else if (h.kind === 'quake') {
+      h.x += h.vx;
+      if (h.t % 2 === 0) parts.push({ type: 'debris', x: h.x, z: h.z + rnd(-14, 14), h: 0, vx: rnd(-1, 1), vz: 0, vh: rnd(3, 7), life: 30, max: 30, size: rnd(3, 6) });
+      if (h.t % 6 === 0) sfx('step', 0.4);
+      if (!P.dead && P.inv <= 0 && !['down', 'getup', 'drop', 'fall'].includes(P.st) && Math.abs(P.x - h.x) < 34 + (P.mount ? 50 : 0) && Math.abs(P.z - h.z) < 28 && (P.mount ? P.mount.h : P.h) < 18) { damage(P.mount ? P.mount : P, 12, sgn(h.vx), { kd: true, kx: 5 }); h.dead = true; }
+      if (h.x < cam.x - 80 || h.x > cam.x + W + 80 || h.t > 170) h.dead = true;
     } else if (h.kind === 'shard') {
       h.x += h.vx;
       if (h.t % 2 === 0) parts.push({ type: 'glitter', x: h.x, z: h.z, h: h.h, vx: -h.vx * 0.2, vz: 0, vh: rnd(-0.5, 1), life: 22, max: 22, size: rnd(1.5, 3) });
@@ -170,14 +183,22 @@ function icicleShape(x, y, s) {
   ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.moveTo(x - 2, y - 8); ctx.lineTo(x - 6 * s, y - 64 * s); ctx.lineTo(x - 2 * s, y - 64 * s); ctx.closePath(); ctx.fill();
 }
 function drawHazardsGround() {
+  for (const h of hazards) if (h.kind === 'quake') { // colossus shockwave: glowing crack with rock spikes
+    const x = SX(h.x), y = SY(h.z, 0);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 46); g.addColorStop(0, 'rgba(255,170,60,.9)'); g.addColorStop(1, 'rgba(255,60,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 46, 14, 0, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.fillStyle = stage === 2 ? '#9cc8e8' : '#3a2a22'; ctx.strokeStyle = '#0a0606'; ctx.lineWidth = 1.5;
+    for (let i = -2; i <= 2; i++) { const sx = x + i * 11, hh = 22 + (2 - Math.abs(i)) * 9 + Math.sin(frame * 0.9 + i) * 4; ctx.beginPath(); ctx.moveTo(sx - 6, y + 2); ctx.lineTo(sx + i, y - hh); ctx.lineTo(sx + 6, y + 2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  }
   for (const h of hazards) if (h.kind === 'icicle') {
     const k = Math.min(1, h.t / h.warn), x = SX(h.x), y = SY(h.z, 0);
     ctx.fillStyle = 'rgba(10,20,40,' + (0.25 + k * 0.4) + ')'; ctx.beginPath(); ctx.ellipse(x, y, 14 + k * 26, 5 + k * 8, 0, 0, TAU); ctx.fill();
     if (h.t > h.warn - 26 && frame % 6 < 3) { ctx.strokeStyle = 'rgba(255,80,60,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 42, 14, 0, 0, TAU); ctx.stroke(); }
   }
   if (boss && boss.kind === 'matriarch' && !boss.dead) {
-    if ((boss.st === 'volleyW' || boss.st === 'volley') && boss.lane != null) {
-      const y = SY(boss.lane, 0), a = 0.3 + 0.4 * Math.abs(Math.sin(frame * 0.3));
+    if ((boss.st === 'volleyW' || boss.st === 'volley') && boss.lane != null) for (const ln of (boss.lanes || [boss.lane])) {
+      const y = SY(ln, 0), a = 0.3 + 0.4 * Math.abs(Math.sin(frame * 0.3));
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createLinearGradient(0, y - 14, 0, y + 14); g.addColorStop(0, 'rgba(120,220,255,0)'); g.addColorStop(0.5, 'rgba(140,230,255,' + a + ')'); g.addColorStop(1, 'rgba(120,220,255,0)');
       ctx.fillStyle = g; ctx.fillRect(0, y - 14, W, 28); ctx.restore();
@@ -311,12 +332,15 @@ function drawVictory() {
 function checkTips() {
   if (state !== 'play' || !P) return;
   const T_ = (id, kb, touch) => tip(id, kb, touch);
-  if (stateT > 230) T_('combo', 'J / Z: SWORD \u2014 TAP 3 TIMES FOR A COMBO  \u00b7  DOUBLE-TAP \u2192 TO RUN', 'SWORD \u00d73 FOR A COMBO  \u00b7  PUSH THE STICK HARD TO RUN');
+  if (stateT > 230) T_('combo', 'J / Z: SWORD \u2014 TAP 4 TIMES FOR A COMBO  \u00b7  DOUBLE-TAP \u2192 TO RUN', 'SWORD \u00d74 FOR A COMBO  \u00b7  PUSH THE STICK HARD TO RUN');
+  if (stats.kills >= 4) T_('fin', '4TH HIT FINISHERS: HOLD \u2192 = PIERCE  \u00b7  HOLD \u2191 = LAUNCH, THEN JUMP-ATTACK TO JUGGLE', 'HOLD THE STICK FORWARD OR UP ON THE 4TH HIT FOR A FINISHER');
+  if (stats.kills >= 8) T_('dash', 'SHIFT / I: DASH THROUGH ATTACKS  \u00b7  WALK INTO A STUNNED FOE TO GRAB IT', 'DASH THROUGH ATTACKS  \u00b7  WALK INTO A STUNNED FOE TO GRAB IT');
+  if (stats.kills >= 12) T_('dive', 'IN THE AIR: J TWICE FOR 2 HITS  \u00b7  HOLD \u2193 + J TO DIVE-STOMP');
   if (activeWave && !activeWave.boss) T_('shield', 'U / V: THROW THE SAW-SHIELD \u2014 IT CUTS BOTH WAYS AND FLIES BACK', 'SHIELD: THROW THE SAW \u2014 IT CUTS BOTH WAYS AND FLIES BACK');
   if (ents.some(e => e.kind === 'thief' && e.x < cam.x + W - 20)) T_('thief', 'HIT THE SACK THIEF TO SHAKE LOOSE POWER POTS AND MEAT');
   if (P.pots >= 2 || (P.pots > 0 && P.hp < 55 && activeWave)) T_('power', 'L / C: UNLEASH POWER \u2014 MORE POTS = BIGGER STORM', 'POWER: UNLEASH THE STORM \u2014 MORE POTS = BIGGER BLAST');
   if (ents.some(e => e.kind === 'dragon' && !e.rider && e.x > cam.x && e.x < cam.x + W)) T_('dragon', 'A FREE DRAGON! PRESS JUMP BESIDE IT TO RIDE \u2014 SWORD BREATHES FIRE', 'A FREE DRAGON! TAP JUMP BESIDE IT TO RIDE \u2014 SWORD BREATHES FIRE');
-  if (boss && boss.kind === 'colossus' && boss.st === 'walk') T_('boss1', 'THE COLOSSUS: WATCH FOR THE  !  \u2014 STEP AWAY, THEN PUNISH AFTER IT SLAMS');
+  if (boss && boss.kind === 'colossus' && boss.st === 'walk') T_('boss1', 'THE COLOSSUS: WATCH FOR THE  !  \u2014 STEP AWAY, THEN PUNISH AFTER IT SLAMS  \u00b7  HURT IT AND IT SENDS SHOCKWAVES');
   if (stage === 2 && ents.some(e => e.kind === 'rime' && !e.dead && e.x < cam.x + W)) T_('rime', 'SHIELD KNIGHTS BLOCK LIGHT HITS FROM THE FRONT \u2014 USE THE 3RD COMBO HIT, RUN/JUMP ATTACKS OR HIT THEIR BACK');
   if (stage === 2 && hazards.some(h => h.kind === 'icicle')) T_('icicle', 'ICICLES! GET OUT OF THE SHADOWS ON THE GROUND \u2014 THEY HURT FOES TOO');
   if (boss && boss.kind === 'matriarch' && boss.st === 'walk') T_('boss2', 'GLOWING LINE = ICE VOLLEY: STEP OFF IT  \u00b7  RED RING = SHE LANDS THERE  \u00b7  HIT HER WHILE SHE IS DAZED');

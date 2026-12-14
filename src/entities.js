@@ -5,12 +5,12 @@ function base(kind, x, z) {
 }
 function makePlayer() {
   const p = base('player', 160, 90);
-  Object.assign(p, { hp: 100, maxhp: 100, lives: 3, pots: 1, w: 42, ht: 195, mount: null, chain: 0, queued: false, landed: false, mountHits: 0, spin: 0, safeX: 160, shield: { out: false, spin: 0, hit: new Set(), x: 0, z: 0, h: 0 } });
+  Object.assign(p, { hp: 100, maxhp: 100, lives: 3, pots: 1, w: 42, ht: 195, mount: null, chain: 0, queued: false, landed: false, mountHits: 0, spin: 0, safeX: 160, hits: 0, hitsT: 0, grabbed: null, grabT: 0, dashCd: 0, jcount: 0, shield: { out: false, spin: 0, hit: new Set(), x: 0, z: 0, h: 0 } });
   p.h = 400; p.st = 'drop'; p.inv = 120;
   return p;
 }
 const ETYPES = {
-  demon: { hp: 46, spd: 1.5, dmg: 8, range: 84, w: 30, ht: 165, scale: 1.12, wind: 20, cd: 70 },
+  demon: { hp: 46, spd: 1.55, dmg: 9, range: 84, w: 30, ht: 165, scale: 1.12, wind: 20, cd: 62 },
   brute: { hp: 110, spd: 1.1, dmg: 15, range: 106, w: 42, ht: 210, scale: 1.45, wind: 30, cd: 90 },
   skeleton: { hp: 30, spd: 1.7, dmg: 7, range: 88, w: 26, ht: 160, scale: 1.08, wind: 16, cd: 70 },
   spider: { hp: 30, spd: 2.4, dmg: 7, range: 120, w: 44, ht: 66, scale: 1.15, wind: 18, cd: 80 },
@@ -22,7 +22,7 @@ const ETYPES = {
 function makeEnemy(type, x, z, extra = {}) {
   const T = ETYPES[type];
   const e = base(type, x, z);
-  Object.assign(e, { hp: T.hp, maxhp: T.hp, T, w: T.w, ht: T.ht, cd: 60 + rnd(0, 60), token: false, strafe: rnd(-1, 1), ai: rnd(0, 100), face: x < P.x ? 1 : -1 }, extra);
+  Object.assign(e, { hp: T.hp, maxhp: T.hp, T, w: T.w, ht: T.ht, cd: 30 + rnd(0, 50), token: false, strafe: rnd(-1, 1), ai: rnd(0, 100), face: x < P.x ? 1 : -1 }, extra);
   if (stage === 2 && (type === 'demon' || type === 'brute' || type === 'spider') && e.frost === undefined) { e.frost = true; e.hp = e.maxhp = Math.round(T.hp * 1.15); }
   ents.push(e); return e;
 }
@@ -36,16 +36,16 @@ function makeDragon(x, z, rider) {
 
 // ---------------- level script ----------------
 const WAVES1 = [
-  { at: 380, spawn: [['demon', 'R', 0], ['demon', 'R', 50], ['demon', 'L', 160]] },
-  { at: 720, spawn: [['skeleton', 'G', 0], ['skeleton', 'G', 30], ['skeleton', 'G', 70]] },
+  { at: 380, spawn: [['demon', 'R', 0], ['demon', 'R', 40], ['demon', 'L', 90], ['skeleton', 'G', 160], ['demon', 'L', 220]] },
+  { at: 720, spawn: [['skeleton', 'G', 0], ['demon', 'R', 20], ['skeleton', 'G', 40], ['spider', 'L', 80], ['demon', 'R', 150]] },
   { at: 950, thief: ['pot', 'pot', 'pot'], noLock: true },
-  { at: 1450, spawn: [['demon', 'R', 0], ['spider', 'R', 30], ['skeleton', 'G', 50], ['spider', 'L', 60], ['skeleton', 'G', 100], ['demon', 'L', 140]] },
-  { at: 2250, spawn: [['dragonrider', 'R', 0], ['demon', 'L', 40], ['demon', 'R', 200]] },
-  { at: 2600, spawn: [['skeleton', 'G', 0], ['skeleton', 'G', 25], ['skeleton', 'G', 50], ['skeleton', 'G', 90]] },
+  { at: 1450, spawn: [['demon', 'R', 0], ['spider', 'R', 30], ['skeleton', 'G', 50], ['spider', 'L', 60], ['brute', 'R', 100], ['skeleton', 'G', 120], ['demon', 'L', 150], ['demon', 'R', 230]] },
+  { at: 2250, spawn: [['dragonrider', 'R', 0], ['demon', 'L', 40], ['demon', 'R', 120], ['spider', 'L', 200]] },
+  { at: 2600, spawn: [['skeleton', 'G', 0], ['skeleton', 'G', 25], ['brute', 'L', 50], ['demon', 'R', 90], ['demon', 'R', 160]] },
   { at: 2950, thief: ['meat', 'pot', 'pot'], noLock: true },
-  { at: 3400, spawn: [['spider', 'R', 0], ['spider', 'R', 20], ['skeleton', 'G', 30], ['spider', 'L', 40], ['brute', 'R', 100], ['skeleton', 'G', 140], ['demon', 'L', 220]] },
-  { at: 4300, spawn: [['brute', 'L', 0], ['demon', 'R', 0], ['demon', 'R', 60], ['spider', 'L', 160], ['demon', 'R', 240]] },
-  { at: 4600, spawn: [['skeleton', 'G', 0], ['skeleton', 'G', 20], ['skeleton', 'G', 45], ['skeleton', 'G', 70]] },
+  { at: 3400, spawn: [['spider', 'R', 0], ['spider', 'R', 20], ['skeleton', 'G', 30], ['spider', 'L', 40], ['brute', 'R', 100], ['skeleton', 'G', 140], ['demon', 'L', 180], ['demon', 'L', 240]] },
+  { at: 4300, spawn: [['brute', 'L', 0], ['demon', 'R', 0], ['demon', 'R', 60], ['spider', 'L', 130], ['brute', 'R', 200], ['demon', 'R', 260]] },
+  { at: 4600, spawn: [['skeleton', 'G', 0], ['skeleton', 'G', 20], ['demon', 'L', 45], ['demon', 'R', 70], ['spider', 'R', 120]] },
   { at: 4800, thief: ['pot', 'meat', 'pot', 'pot'], noLock: true },
   { at: 0, boss: true },
 ];
@@ -68,7 +68,7 @@ function updateWaves() {
   if (activeWave) {
     const w = activeWave;
     w.t++;
-    let room = 5 - ents.filter(e => isFoe(e) && !e.dead).length;
+    let room = 6 - ents.filter(e => isFoe(e) && !e.dead).length;
     for (const s of w.queue) if (!s.done && w.t >= s.delay) {
       if (room <= 0 || w.t - (w.last ?? -99) < 14) break;
       room--; w.last = w.t;
@@ -154,9 +154,12 @@ function damage(t, dmg, dir, o = {}) {
     return;
   }
   if (t.kind === 'rime' && rimeBlock(t, dir, o)) return;
+  if (t.kind === 'player' && t.grabbed) releaseGrab(t, 0);
+  if (t.kind !== 'player' && !isBoss(t) && (t.st === 'fall' || t.h > 4)) { t.jug = (t.jug || 0) + 1; dmg *= Math.max(0.35, 1 - 0.16 * (t.jug - 1)); } // juggle damage scaling
   t.hp -= dmg; t.flash = 10;
   const heavy = o.kd || dmg >= 14, lethal = t.hp <= 0;
   hitstop = Math.max(hitstop, lethal ? 11 : heavy ? 9 : 5);
+  if (o.fin && t.kind !== 'player') { hitstop = Math.max(hitstop, 13); cam.shake = Math.max(cam.shake, 16); ring(t.x, t.z, 110, o.elec ? '140,200,255' : '255,180,80'); }
   cam.shake = Math.max(cam.shake, lethal ? 14 : heavy ? 12 : t.kind === 'player' ? 8 : 4);
   if (t.kind === 'player') { flash = Math.max(flash, 0.3); flashCol = '255,40,20'; }
   sfx(heavy ? 'heavy' : 'hit');
@@ -191,10 +194,13 @@ function damage(t, dmg, dir, o = {}) {
     if (o.magic && (hum || t.kind === 'spider')) explode(t);
     return;
   }
-  if (o.kd || t.combo >= 4 || t.h > 4) knock(t, dir, (o.kx || 6) * 1.25);
+  if (o.launch && !isBoss(t)) { knock(t, dir, 1.6); t.vh = 13.5; t.h = Math.max(t.h, 2); }
+  else if (o.kd || t.combo >= 5 || t.h > 4) { knock(t, dir, (o.kx || 6) * 1.25); if (t.jug > 1) t.vh *= Math.max(0.5, 1 - 0.14 * t.jug); }
   else { t.st = 'hurt'; t.t = 0; t.stun = o.stun || 22; t.vx = dir * (o.push || 2.5) * 1.6; t.token = false; if (t.kind === 'player') { t.stun = 16; t.inv = 50; } }
 }
 function knock(t, dir, f) {
+  if (t.held) releaseHeld(t);
+  if (t.kind === 'player' && t.grabbed) releaseGrab(t, 0);
   t.st = 'fall'; t.t = 0; t.vx = dir * f; t.vh = 6 + f * 0.4; t.h = Math.max(t.h, 1); t.combo = 0; t.token = false;
   if (t.kind === 'player') { t.chain = 0; t.mount = null; t.w = 38; }
 }
@@ -213,7 +219,7 @@ function hitBox(att, x0, x1, dz, h0, h1, dmg, o = {}) {
   let n = 0;
   const targets = att.kind === 'player' || att.rider === P ? ents.filter(e => (isFoe(e) || e.kind === 'thief' || (e.kind === 'dragon' && e.rider && e.rider !== P)) && !e.dead) : [P].concat(P.mount ? [] : []);
   for (const t of targets) {
-    if (t.inv > 0 || t.st === 'down' || t.st === 'getup' || t.st === 'drop' || (t.st === 'fall' && !o.juggle) || t.st === 'intro' || t.st === 'rise') continue;
+    if (t.inv > 0 || t.st === 'down' || t.st === 'getup' || t.st === 'drop' || (t.st === 'fall' && (!o.juggle || (t.jug || 0) >= 5)) || t.st === 'intro' || t.st === 'rise') continue;
     if (t === att) continue;
     const ax0 = Math.min(x0, x1), ax1 = Math.max(x0, x1);
     if (t.x + t.w < ax0 || t.x - t.w > ax1) continue;
@@ -225,6 +231,7 @@ function hitBox(att, x0, x1, dz, h0, h1, dmg, o = {}) {
     const dir = o.dir || sgn(t.x - att.x);
     if (t.kind === 'thief') { thiefHit(t, dir); n++; continue; }
     damage(t, dmg, dir, o); n++;
+    if (att === P) pHit();
   }
   return n;
 }
@@ -238,10 +245,17 @@ function thiefHit(t, dir) {
 
 // ---------------- player update ----------------
 const ATK = {
-  a1: { len: 24, act: [9, 14], dmg: 11, reach: [0, 148], h: [10, 140], push: 4 },
-  a2: { len: 20, act: [6, 11], dmg: 10, reach: [-10, 128], h: [30, 190], push: 3 },
-  a3: { len: 28, act: [8, 15], dmg: 16, reach: [0, 132], h: [40, 240], kd: true, elec: true, kx: 8 },
+  // the string: J J J then a finisher (neutral = crusher, hold forward = pierce, hold up = launcher)
+  a1: { len: 22, act: [8, 13], dmg: 10, reach: [0, 148], h: [10, 140], push: 3, stun: 24 },
+  a2: { len: 20, act: [6, 11], dmg: 10, reach: [-10, 128], h: [30, 190], push: 2.5, stun: 24 },
+  a3: { len: 24, act: [7, 13], dmg: 12, reach: [0, 135], h: [30, 230], elec: true, gb: true, push: 2, stun: 28 },
+  a4: { len: 34, act: [12, 18], dmg: 22, reach: [-10, 152], h: [0, 250], kd: true, kx: 12, elec: true, fin: true, pose: 'a2' },
+  thrust: { len: 30, act: [8, 16], dmg: 20, reach: [0, 178], h: [20, 185], kd: true, kx: 15, fin: true, pose: 'run' },
+  up: { len: 30, act: [7, 14], dmg: 16, reach: [0, 135], h: [20, 260], launch: true, elec: true, fin: true, pose: 'a3' },
   run: { len: 26, act: [3, 16], dmg: 14, reach: [0, 125], h: [20, 185], kd: true, kx: 9 },
+  dash: { len: 24, act: [3, 13], dmg: 15, reach: [0, 130], h: [20, 185], kd: true, kx: 10, pose: 'run' },
+  throwF: { len: 22, act: [99, 99], dmg: 0, reach: [0, 0], h: [0, 0], pose: 'a3' },
+  throwB: { len: 24, act: [99, 99], dmg: 0, reach: [0, 0], h: [0, 0], pose: 'a2' },
   jump: { dmg: 13, reach: [-20, 118] },
 };
 const SHIELD_H = 114;
@@ -276,7 +290,7 @@ function updateShield(p) {
     s.hit.add(t);
     const dir = s.ret ? sgn(p.x - t.x) : s.dir;
     if (t.kind === 'thief') thiefHit(t, dir);
-    else damage(t, (s.ret ? 8 : 11) * (s.pw ? 2.5 : 1), dir, { push: 4, stun: 16, saw: true, kd: s.pw });
+    else { damage(t, (s.ret ? 8 : 11) * (s.pw ? 2.5 : 1), dir, { push: 4, stun: 16, saw: true, kd: s.pw }); pHit(); }
   }
 }
 function updatePlayer(p) {
@@ -291,6 +305,8 @@ function updatePlayer(p) {
   p.pscale = lerp(p.pscale || 1, p.power > 0 && !p.mount ? 2 : (p.st === 'magic' && p.t > 20 ? 2 : 1), 0.12);
   if (!p.mount) { p.w = 42 * p.pscale; p.ht = 195 * p.pscale; }
   if (p.comboT > 0 && --p.comboT === 0) p.combo = 0;
+  if (p.hitsT > 0 && --p.hitsT === 0) p.hits = 0;
+  if (p.dashCd > 0) p.dashCd--;
   updateShield(p);
   const mx = inp.x, mz = inp.y;
   const free = ['idle', 'walk', 'run'].includes(p.st);
@@ -313,18 +329,19 @@ function updatePlayer(p) {
     if (p.power > 0 && p.st !== 'idle' && p.t % (p.st === 'run' ? 8 : 12) === 0) { cam.shake = Math.max(cam.shake, 5); sfx('boom', 0.25); }
     if (mx) p.face = sgn(mx);
     if (p.st !== 'idle' && p.t % (p.st === 'run' ? 12 : 18) === 0) { sfx('step', 0.4); }
+    if (inp.dash && p.dashCd <= 0) { startDash(p, mx); return; }
     if (inp.mag && p.pots > 0) { startMagic(p); return; }
     if (inp.jmp) {
       const d = p.power > 0 ? null : ents.find(e => e.kind === 'dragon' && !e.rider && Math.abs(e.x - p.x) < 90 && Math.abs(e.z - p.z) < 26 && !e.leaving);
       if (d) { mountDragon(p, d); return; }
       p.st = 'jump'; p.t = 0; p.vh = p.power > 0 ? 11.5 : 10; p.h = 0.1;
-      p.jvx = mx ? sgn(mx) * Math.max(Math.abs(p.vx), 4.3) : 0; p.jvz = p.vz; p.jatk = false; sfx('swing', 0.6); return;
+      p.jvx = mx ? sgn(mx) * Math.max(Math.abs(p.vx), 4.3) : 0; p.jvz = p.vz; p.jatk = false; p.jcount = 0; p.dive = false; sfx('swing', 0.6); return;
     }
+    if (!inp.atk && !inp.shd && tryGrab(p, mx)) return;
     if (inp.shd && !p.shield.out) { p.st = 'throw'; p.f = 0; p.vx = p.vz = 0; return; }
     if (inp.atk) {
       if (p.st === 'run') { startAtk(p, 'run'); p.vx = p.face * 6.5; return; }
-      const next = p.chain === 1 ? 'a2' : p.chain === 2 ? 'a3' : 'a1';
-      startAtk(p, next); return;
+      startAtk(p, nextAtk(p)); return;
     }
     if (p.t - (p.lastAtkT || 0) > 40) p.chain = 0;
   } else if (p.st === 'throw') {
@@ -336,34 +353,36 @@ function updatePlayer(p) {
   } else if (p.st === 'atk') {
     const A = ATK[p.atk];
     p.f++;
-    if (p.atk === 'run') { p.vx *= 0.93; }
+    if (p.atk === 'run' || p.atk === 'thrust' || p.atk === 'dash') { p.vx *= 0.93; }
     else p.vx *= 0.75; p.vz *= 0.6;
     if (p.atk === 'a1' && p.f === A.act[0]) { p.vx = p.face * 4; cam.shake = Math.max(cam.shake, 3); }
     if (p.atk === 'a1' && p.f === 6) sfx('step', 0.7);
-    if (p.f === A.act[0]) sfx(p.atk === 'a3' ? 'zap' : 'swing');
+    if (p.f === A.act[0]) { sfx(A.elec ? 'zap' : 'swing'); if (A.fin) sfx('heavy', 0.5); }
     if (p.f >= A.act[0] && p.f <= A.act[1]) {
       const k = p.pscale, pw = p.power > 0;
-      const n = hitBox(p, p.x + p.face * A.reach[0] * k, p.x + p.face * A.reach[1] * k, pw ? 34 : 22, A.h[0] * k, A.h[1] * k, A.dmg * (pw ? 2.5 : 1), { kd: A.kd || pw, elec: A.elec || pw, kx: pw ? 10 : A.kx, push: A.push, dir: p.face, blade: true });
+      const n = hitBox(p, p.x + p.face * A.reach[0] * k, p.x + p.face * A.reach[1] * k, pw ? 34 : 22, A.h[0] * k, A.h[1] * k, A.dmg * (pw ? 2.5 : 1), { kd: A.kd || pw, elec: A.elec || pw, kx: pw ? 10 : A.kx, push: A.push, dir: p.face, blade: true, juggle: true, launch: A.launch, gb: A.gb, stun: A.stun, fin: A.fin });
       if (n) p.connected = true;
-      if (p.atk === 'a3' && p.f % 2 === 0) for (let i = 0; i < 3; i++) parts.push({ type: 'elec', x: p.x + p.face * rnd(40, 110), z: p.z, h: rnd(90, 220), vx: rnd(-3, 3), vz: 0, vh: rnd(-3, 3), life: 10, max: 12, size: 2 });
+      if (A.elec && p.f % 2 === 0) for (let i = 0; i < 3; i++) parts.push({ type: 'elec', x: p.x + p.face * rnd(40, 110), z: p.z, h: rnd(90, 220), vx: rnd(-3, 3), vz: 0, vh: rnd(-3, 3), life: 10, max: 12, size: 2 });
     }
     if (p.f >= A.len) {
       p.lastAtkT = p.t;
-      if (p.connected && p.atk === 'a1') p.chain = 1; else if (p.connected && p.atk === 'a2') p.chain = 2; else p.chain = 0;
-      if (p.atk === 'a3' || p.atk === 'run') p.chain = 0;
+      p.chain = p.connected ? ({ a1: 1, a2: 2, a3: 3 }[p.atk] || 0) : 0;
       p.st = 'idle';
-      if (p.queued) { p.queued = false; startAtk(p, p.chain === 1 ? 'a2' : p.chain === 2 ? 'a3' : 'a1'); }
+      if (p.queued) { p.queued = false; startAtk(p, nextAtk(p)); }
       else if (p.queuedShd && !p.shield.out) { p.st = 'throw'; p.f = 0; }
       p.queuedShd = false;
-    } else { if (inp.atk && p.f > 5) p.queued = true; if (inp.shd) p.queuedShd = true; }
+    } else { if (inp.dash && p.dashCd <= 0 && p.f > A.act[1]) { startDash(p, inp.x); return; } if (inp.atk && p.f > 5) { p.queued = true; p.qx = inp.x; p.qy = inp.y; } if (inp.shd) p.queuedShd = true; }
   } else if (p.st === 'jump') {
     p.vh -= 0.55; p.h += p.vh;
     p.vx = p.jvx * 0.92 + mx * 0.6; p.vz = p.jvz * 0.9;
     if (inp.shd && !p.shield.out) { throwShield(p); p.airThrow = 12; }
-    if (inp.atk && !p.jatk) { p.jatk = true; p.hitList.clear(); sfx('swing'); }
+    airAttackInput(p);
     if (p.airThrow > 0) p.airThrow--;
-    if (p.jatk) hitBox(p, p.x + p.face * ATK.jump.reach[0] * p.pscale, p.x + p.face * ATK.jump.reach[1] * p.pscale, 24 * p.pscale, p.h - 50, p.h + 120 * p.pscale, ATK.jump.dmg * (p.power > 0 ? 2.5 : 1), { kd: true, kx: 6, dir: p.face, blade: true });
-    if (p.h <= 0) { p.h = 0; p.vh = 0; p.st = 'land'; p.t = 0; p.jatk = false; p.airThrow = 0; sfx('step', 0.8); cam.shake = Math.max(cam.shake, 3); }
+    if (p.dive) diveUpdate(p);
+    else if (p.jatk) hitBox(p, p.x + p.face * ATK.jump.reach[0] * p.pscale, p.x + p.face * ATK.jump.reach[1] * p.pscale, 24 * p.pscale, p.h - 50, p.h + 120 * p.pscale, ATK.jump.dmg * (p.power > 0 ? 2.5 : 1), { kd: true, kx: 6, dir: p.face, blade: true, juggle: true });
+    if (p.h <= 0) { p.h = 0; p.vh = 0; p.st = 'land'; p.t = 0; p.jatk = false; p.airThrow = 0; p.jcount = 0; if (p.dive) diveLand(p); sfx('step', 0.8); cam.shake = Math.max(cam.shake, 3); }
+  } else if (p.st === 'dash') { updateDash(p);
+  } else if (p.st === 'grab') { updateGrab(p);
   } else if (p.st === 'hurt') {
     p.vx *= 0.85; p.vz = 0;
     if (--p.stun <= 0) p.st = 'idle';
@@ -380,7 +399,10 @@ function updatePlayer(p) {
   } else if (p.st === 'getup') { if (p.t > 16) p.st = 'idle'; }
   else if (p.st === 'magic') updateMagic(p);
 }
-function startAtk(p, a) { p.st = 'atk'; p.atk = a; p.f = 0; p.connected = false; p.hitList.clear(); p.queued = false; }
+function startAtk(p, a) {
+  p.st = 'atk'; p.atk = a; p.f = 0; p.connected = false; p.hitList.clear(); p.queued = false; p.grabT = 0;
+  if (a === 'thrust') p.vx = p.face * 7.5; else if (a === 'dash') p.vx = p.face * 8; else if (a === 'a4') p.vx = p.face * 2.5;
+}
 
 // ---------------- lava ----------------
 const LAVA = [];

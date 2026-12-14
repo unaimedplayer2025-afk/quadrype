@@ -129,17 +129,18 @@ function drawHUD() {
     ctx.font = '600 10px Oswald, sans-serif'; ctx.fillStyle = '#8fb8e8'; ctx.fillText(P.pots ? 'POWER READY' : 'POWER', hx + 148, hy + 46);
   }
   if (P.mount) { ctx.font = '600 11px Oswald, sans-serif'; ctx.fillStyle = '#ff9040'; ctx.fillText('RIDING \u2014 SWORD BREATHES FIRE', hx + 4, hy + 70); }
-  // top centre: boss bar, or the stage progress strip
+  // top centre: boss bar, or the stage progress strip (narrow portrait view: second row, under the player panel)
+  const NY = W < 900 ? 58 : 0;
   if (boss && !boss.remove) {
-    const bw = Math.min(380, W * 0.34), bx = W / 2 - bw / 2, by = 26;
-    ctx.fillStyle = 'rgba(8,5,6,.7)'; rr(ctx, bx - 10, 5, bw + 20, 36, 6); ctx.fill();
-    ctx.font = '700 12px Cinzel, Georgia, serif'; ctx.fillStyle = boss.kind === 'matriarch' ? '#cdeeff' : '#ffcf9a'; ctx.textAlign = 'center'; ctx.fillText(BOSSNAME(), W / 2, 20);
+    const bw = Math.min(380, W * (NY ? 0.6 : 0.34)), bx = W / 2 - bw / 2, by = 26 + NY;
+    ctx.fillStyle = 'rgba(8,5,6,.7)'; rr(ctx, bx - 10, 5 + NY, bw + 20, 36, 6); ctx.fill();
+    ctx.font = '700 12px Cinzel, Georgia, serif'; ctx.fillStyle = boss.kind === 'matriarch' ? '#cdeeff' : '#ffcf9a'; ctx.textAlign = 'center'; ctx.fillText(BOSSNAME(), W / 2, 20 + NY);
     ctx.fillStyle = '#1a0806'; ctx.fillRect(bx, by, bw, 8);
     const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
     if (boss.kind === 'matriarch') { g.addColorStop(0, '#bff0ff'); g.addColorStop(1, '#2a6ab0'); } else { g.addColorStop(0, '#ff6020'); g.addColorStop(1, '#8a0a04'); }
     ctx.fillStyle = g; ctx.fillRect(bx, by, bw * Math.max(0, boss.hp / boss.maxhp), 8);
   } else if (zone !== 'under') {
-    const bw = Math.min(260, W * 0.24), bx = W / 2 - bw / 2, by = 18, span = Math.max(1, LEVEL_END - W), f = clamp(cam.x / span, 0, 1);
+    const bw = Math.min(260, W * (NY ? 0.45 : 0.24)), bx = W / 2 - bw / 2 + (NY ? 20 : 0), by = 18 + NY, span = Math.max(1, LEVEL_END - W), f = clamp(cam.x / span, 0, 1);
     ctx.font = '600 11px Oswald, sans-serif'; ctx.fillStyle = 'rgba(232,220,200,.8)'; ctx.textAlign = 'right'; ctx.fillText('STAGE ' + stage, bx - 12, by + 4);
     ctx.fillStyle = 'rgba(0,0,0,.6)'; rr(ctx, bx - 2, by - 3, bw + 4, 6, 3); ctx.fill();
     ctx.fillStyle = stage === 2 ? '#8fd8ff' : '#ffb050'; ctx.fillRect(bx, by - 1, bw * f, 2);
@@ -151,9 +152,11 @@ function drawHUD() {
   if (tipCur) {
     const a = Math.max(0, Math.min(1, tipCur.t / 12, (tipCur.dur - tipCur.t) / 20));
     ctx.globalAlpha = a; ctx.font = '600 15px Oswald, sans-serif'; ctx.textAlign = 'center';
-    const tw = ctx.measureText(tipCur.txt).width + 30;
-    ctx.fillStyle = 'rgba(10,6,4,.8)'; rr(ctx, W / 2 - tw / 2, 50, tw, 28, 14); ctx.fill(); ctx.strokeStyle = 'rgba(255,200,120,.55)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = '#ffe2b0'; ctx.fillText(tipCur.txt, W / 2, 69); ctx.globalAlpha = 1;
+    const raw = ctx.measureText(tipCur.txt).width, fs = Math.max(9, Math.min(15, 15 * (W - 40) / raw)); // shrink long tips to fit narrow screens
+    ctx.font = '600 ' + fs.toFixed(1) + 'px Oswald, sans-serif';
+    const tw = ctx.measureText(tipCur.txt).width + 30, ty = 50 + NY + (NY ? 22 : 0);
+    ctx.fillStyle = 'rgba(10,6,4,.8)'; rr(ctx, W / 2 - tw / 2, ty, tw, 28, 14); ctx.fill(); ctx.strokeStyle = 'rgba(255,200,120,.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#ffe2b0'; ctx.fillText(tipCur.txt, W / 2, ty + 14 + fs * 0.33); ctx.globalAlpha = 1;
   }
   // GO arrow after a wave is cleared
   if (goT > 0) {

@@ -4,6 +4,7 @@ function attackersCount() { return ents.filter(e => e.token && !e.dead).length; 
 function updateEnemy(e) {
   if (e.guardOff > 0) e.guardOff--;
   e.t++; if (e.flash > 0) e.flash--; if (e.inv > 0) e.inv--;
+  if (e.held) { e.vx = e.vz = 0; return; } // pinned in the player's grip
   if (e.comboT > 0 && --e.comboT === 0) e.combo = 0;
   if (e.headless && e.neckT > 0) {
     e.neckT--;
@@ -23,7 +24,8 @@ function updateEnemy(e) {
   }
   if (e.st === 'fall') {
     e.vh -= 0.5; e.h += e.vh; e.vz = 0;
-    if (e.h <= 0) { e.h = 0; if (inLava(e.x) && !e.dead) return; if (e.vh < -4) { e.vh = 3; e.vx *= 0.5; } else { e.vh = 0; e.vx = 0; e.st = 'down'; e.t = 0; } }
+    if (e.thrown > 0) thrownHits(e);
+    if (e.h <= 0) { e.h = 0; if (e.thrown) { e.thrown = 0; cam.shake = Math.max(cam.shake, 9); sfx('boom', 0.45); ring(e.x, e.z, 70, '200,160,120'); } if (inLava(e.x) && !e.dead) return; if (e.vh < -4) { e.vh = 3; e.vx *= 0.5; } else { e.vh = 0; e.vx = 0; e.st = 'down'; e.t = 0; e.jug = 0; } }
     return;
   }
   if (e.st === 'down') {
@@ -50,7 +52,16 @@ function updateEnemy(e) {
   if (e.st === 'strike') {
     e.vx *= 0.8;
     if (e.t >= 3 && e.t <= 9) hitBox(e, e.x + e.face * 0, e.x + e.face * T.range * 1.15, 22, 20, 160 * T.scale, T.dmg, { kd: e.kind === 'brute', kx: 7, dir: e.face });
-    if (e.t > 26) { e.st = 'walk'; e.cd = T.cd + rnd(0, 40); e.token = false; }
+    if (e.combo2 && e.t === 15) { e.combo2 = false; e.t = 0; e.hitList.clear(); sfx('swing', 0.8); e.vx = e.face * 2.5; } // second swing of a 2-hit string
+    else if (e.t > 26) { e.st = 'walk'; e.cd = T.cd * (aggro() > 1 ? 0.75 : 1) + rnd(0, 40); e.token = false; e.backoff = 24 + rnd(0, 30); }
+    return;
+  }
+  if (e.st === 'chargeW') { e.vx = e.vz = 0; e.face = tgt.x > e.x ? 1 : -1; if (e.t >= 34) { e.st = 'charge'; e.t = 0; e.hitList.clear(); } return; }
+  if (e.st === 'charge') { // brute bull-rush
+    e.vx = e.face * 7; e.vz = 0;
+    if (e.t % 8 === 0) { sfx('step', 0.8); cam.shake = Math.max(cam.shake, 4); }
+    hitBox(e, e.x, e.x + e.face * 80, 22, 0, 200, T.dmg, { kd: true, kx: 9, dir: e.face });
+    if (e.t > 34 || e.x < cam.x + 50 || e.x > cam.x + W - 50 || inLava(e.x + e.vx * 6)) { e.st = 'walk'; e.vx = 0; e.cd = T.cd + 40; e.token = false; e.backoff = 40; }
     return;
   }
   if (e.st === 'leap') { e.vh -= 0.55; e.h += e.vh; if (e.h <= 0) { e.h = 0; e.vh = 0; e.st = 'walk'; } return; }
@@ -60,16 +71,23 @@ function updateEnemy(e) {
     if (e.h <= 0) { e.h = 0; e.vh = 0; e.vx = 0; e.st = 'walk'; e.cd = T.cd + rnd(0, 40); e.token = false; }
     return;
   }
-  // walk / approach
+  // walk / approach: up to tokenCap() foes press the attack, the rest circle, space out and flank
   e.st = 'walk';
-  const side = e.x < tgt.x ? -1 : 1;
+  if (e.flankSide === undefined || frame - (e.sideT || 0) > 100) { e.sideT = frame + (e.ai | 0); e.flankSide = pickSide(e, tgt); }
+  const side = e.token ? (e.x < tgt.x ? -1 : 1) : e.flankSide;
   const bonus = tgt.kind === 'dragon' ? 60 : 0;
   const ideal = T.range * 0.8 + bonus;
   let gx = tgt.x + side * ideal, gz = tgt.z + e.strafe * 6;
-  const canAtk = e.token || attackersCount() < 2;
-  if (!canAtk || pDown) { gx = tgt.x + side * (190 + (e.ai % 60)); gz = clamp(tgt.z + Math.sin(e.t * 0.02 + e.ai) * 50, 0, DEPTH); }
+  const canAtk = e.token || attackersCount() < tokenCap();
+  if (!canAtk || pDown || e.backoff > 0) { gx = tgt.x + side * (170 + (e.ai % 70)); gz = tgt.z + Math.sin(e.t * 0.02 + e.ai) * 55; }
+  if (e.backoff > 0) e.backoff--;
+  // going round to the far side: arc above or below the target instead of walking through it
+  if (sgn(e.x - tgt.x) !== side && Math.abs(e.x - tgt.x) < 170) gz = tgt.z + (e.z < tgt.z ? -75 : 75);
+  // side-step out of the lane when the player is swinging straight at a waiting foe
+  if (!e.token && P.st === 'atk' && Math.abs(P.z - e.z) < 18 && sgn(e.x - P.x) === P.face && Math.abs(e.x - P.x) < 190 && e.kind !== 'brute' && (e.ai | 0) % 3 === 0) gz = e.z + (e.z < P.z ? -40 : 40);
+  gz = clamp(gz, 0, DEPTH);
   const dx = gx - e.x, dz = gz - e.z;
-  const s = T.spd * (pDown ? 0.6 : 1);
+  const s = T.spd * (pDown ? 0.6 : 1) * (aggro() > 1 ? 1.08 : 1);
   e.vx = Math.abs(dx) > 6 ? sgn(dx) * s : 0;
   e.vz = Math.abs(dz) > 4 ? sgn(dz) * s * 0.7 : 0;
   e.face = tgt.x > e.x ? 1 : -1;
@@ -77,6 +95,9 @@ function updateEnemy(e) {
   const adx = Math.abs(tgt.x - e.x), adz = Math.abs(tgt.z - e.z);
   if (canAtk && !pDown && e.cd <= 0 && adx < T.range + 12 + bonus && adx > 12 && adz < 14) {
     e.token = true; e.st = 'wind'; e.t = 0; e.vx = e.vz = 0;
+    e.combo2 = (e.kind === 'demon' || e.kind === 'rime' || e.kind === 'skeleton') && Math.random() < 0.2 + 0.15 * aggro();
+  } else if (e.kind === 'brute' && canAtk && !pDown && e.cd <= 0 && adx > 200 && adx < 380 && adz < 16 && Math.random() < 0.04) {
+    e.token = true; e.st = 'chargeW'; e.t = 0; e.vx = e.vz = 0; sfx('roar', 0.6);
   }
   // lava: stop at the edge, or leap it if the target is across
   if (e.h <= 0 && e.vx) {
@@ -124,7 +145,9 @@ function updateBoss(b) {
     if (--b.cd <= 0) {
       const pDown = ['down', 'getup', 'drop'].includes(P.st);
       if (!pDown) {
+        const ph2 = b.hp < b.maxhp * 0.5;
         if (adx < 170 && Math.abs(dz) < 40) { b.st = Math.random() < 0.55 ? 'slamW' : 'swipeW'; b.t = 0; b.vx = b.vz = 0; }
+        else if (ph2 && adx < 560 && Math.abs(dz) < 60 && Math.random() < 0.5) { b.st = 'slamW'; b.t = 0; b.vx = b.vz = 0; } // long-range quake
         else if (adx > 260 && Math.abs(dz) < 30) { b.st = 'chargeW'; b.t = 0; b.vx = b.vz = 0; sfx('roar', 0.8); }
         else b.cd = 10;
       } else b.cd = 20;
@@ -138,6 +161,7 @@ function updateBoss(b) {
       for (let i = 0; i < 30; i++) parts.push({ type: 'debris', x: b.x + b.face * rnd(60, 200), z: b.z + rnd(-20, 20), h: 0, vx: rnd(-3, 3), vz: rnd(-1, 1), vh: rnd(3, 9), life: 60, max: 60, size: rnd(3, 7) });
       b.hitList.clear();
       if (Math.abs(tgt.z - b.z) < 45 && sgn(tgt.x - b.x) === b.face && Math.abs(tgt.x - b.x) < 300 && tgt.h < 30) damage(P.mount ? P.mount : P, T.dmg + 4, b.face, { kd: true, kx: 7 });
+      if (b.hp < b.maxhp * 0.5) { hazards.push({ kind: 'quake', x: b.x + b.face * 150, z: b.z, vx: b.face * 7.5, t: 0 }); hazards.push({ kind: 'quake', x: b.x - b.face * 60, z: b.z, vx: -b.face * 6, t: 0 }); tip('quake', 'SHOCKWAVES! JUMP OVER THE GLOWING CRACKS'); }
       if (P.mount && P.mount === tgt) {}
     }
     if (b.t > 40) { b.st = 'walk'; b.cd = T.cd; } return;
@@ -145,7 +169,7 @@ function updateBoss(b) {
   if (b.st === 'swipeW') { if (b.t >= 24) { b.st = 'swipe'; b.t = 0; b.hitList.clear(); sfx('swing', 1); } return; }
   if (b.st === 'swipe') {
     if (b.t >= 3 && b.t <= 10) hitBox(b, b.x, b.x + b.face * 210, 40, 0, 260, T.dmg, { kd: true, kx: 9, dir: b.face });
-    if (b.t > 34) { b.st = 'walk'; b.cd = T.cd; } return;
+    if (b.t > 34) { if (b.hp < b.maxhp * 0.5 && !b.chained && Math.abs(tgt.z - b.z) < 70) { b.chained = true; b.st = 'slamW'; b.t = T.wind - 14; } else { b.chained = false; b.st = 'walk'; b.cd = b.hp < b.maxhp * 0.5 ? T.cd * 0.6 : T.cd; } } return;
   }
   if (b.st === 'chargeW') { if (b.t >= 34) { b.st = 'charge'; b.t = 0; b.hitList.clear(); } return; }
   if (b.st === 'charge') {

@@ -9,7 +9,7 @@ function update() {
   }
   if (state === 'intro') { if ((inp.start || inp.atk || inp.jmp) && stateT > 20) { state = 'play'; stateT = 0; newGame(); } if (stateT > 660) { state = 'play'; stateT = 0; newGame(); } return; }
   if (state === 'over') { if (stateT > 90 && (inp.start || inp.atk || inp.jmp)) { const sc = stats.stageScore0 || 0; state = 'play'; stateT = 0; P = null; startStage(stage, false); stats.score = sc; } return; }
-  if (state === 'stageclear') { if (stateT > 90 && (inp.start || inp.atk || inp.jmp)) { if (!BG2.sky) buildBG2(); state = 'card'; stateT = 0; playTrack('stage2'); } return; }
+  if (state === 'stageclear') { if (stateT > 90 && (inp.start || inp.atk || inp.jmp)) { if (!BG2.sky) { buildBG2(); paintBgArt(); } state = 'card'; stateT = 0; playTrack('stage2'); } return; }
   if (state === 'card') { if (stateT > 210 || (stateT > 40 && (inp.start || inp.atk || inp.jmp))) { state = 'play'; stateT = 0; startStage(2, true); } return; }
   if (state === 'victory' || state === 'clear') { if (stateT > 150 && (inp.start || inp.atk || inp.jmp)) { state = 'title'; stateT = 0; stage = 1; titleMusicOn = true; playTrack('title'); } return; }
   if (state !== 'play' || window.__freeze) return;
